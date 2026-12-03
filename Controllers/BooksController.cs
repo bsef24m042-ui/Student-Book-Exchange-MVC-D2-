@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Deliverable_2_StudentBookExchangeMVC.Controllers
 {
@@ -13,19 +14,27 @@ namespace Deliverable_2_StudentBookExchangeMVC.Controllers
         private readonly IBookRepository _books;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IHubContext<BookHub> _hub;
+        private readonly IMemoryCache _cache;
 
         public BooksController(
             IBookRepository books,
             UserManager<IdentityUser> userManager,
-            IHubContext<BookHub> hub)
+            IHubContext<BookHub> hub,
+            IMemoryCache cache)
         {
             _books = books;
             _userManager = userManager;
             _hub = hub;
+            _cache = cache;
         }
 
         public async Task<IActionResult> Index()
         {
+            // Session demonstration: retain the visitor's previous Browse Books visit.
+            var previousVisit = HttpContext.Session.GetString("BooksLastVisited");
+            ViewBag.PreviousBooksVisit = previousVisit;
+            HttpContext.Session.SetString("BooksLastVisited", DateTimeOffset.UtcNow.ToString("O"));
+
             return View(await _books.GetAllAsync());
         }
 
@@ -70,6 +79,7 @@ namespace Deliverable_2_StudentBookExchangeMVC.Controllers
             book.SellerId = _userManager.GetUserId(User);
             book.IsAvailable = true;
             book.Id = await _books.AddAsync(book);
+            _cache.Remove("home-latest-books");
 
             await _hub.Clients.All.SendAsync("BookChanged", "A new book listing was added.");
             TempData["Success"] = "Your book has been listed successfully.";
@@ -100,6 +110,7 @@ namespace Deliverable_2_StudentBookExchangeMVC.Controllers
 
             book.SellerId = existing.SellerId;
             await _books.UpdateAsync(book);
+            _cache.Remove("home-latest-books");
             await _hub.Clients.All.SendAsync("BookChanged", "A book listing was updated.");
             TempData["Success"] = "Book listing updated.";
             return RedirectToAction(nameof(Index));
@@ -126,6 +137,7 @@ namespace Deliverable_2_StudentBookExchangeMVC.Controllers
             if (!await CanManageBook(book)) return Forbid();
 
             await _books.DeleteAsync(id);
+            _cache.Remove("home-latest-books");
             await _hub.Clients.All.SendAsync("BookChanged", "A book listing was removed.");
             TempData["Success"] = "Book listing deleted.";
             return RedirectToAction(nameof(Index));
@@ -143,6 +155,7 @@ namespace Deliverable_2_StudentBookExchangeMVC.Controllers
             if (!await CanManageBook(book)) return Forbid();
 
             await _books.DeleteAsync(id);
+            _cache.Remove("home-latest-books");
             await _hub.Clients.All.SendAsync("BookChanged", "A book listing was removed.");
             return Json(new { success = true, message = "Book listing deleted." });
         }

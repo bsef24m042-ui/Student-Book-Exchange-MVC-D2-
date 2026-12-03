@@ -1,4 +1,4 @@
-﻿@{
+@{
     ViewData["Title"] = "Home";
 }
 
@@ -120,3 +120,6 @@
 
     </div>
 </section>
+
+<!-- D4: Reusable MVC View Component backed by IRepository<Book> and IMemoryCache. -->
+@await Component.InvokeAsync("LatestBooks")

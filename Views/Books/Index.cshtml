@@ -10,6 +10,13 @@
         <a asp-action="Create" class="btn btn-primary">+ List a Book</a>
     }
 </div>
+@if (ViewBag.PreviousBooksVisit != null)
+{
+    <div class="alert alert-light border py-2">
+        Your previous Browse Books visit was @DateTimeOffset.Parse((string)ViewBag.PreviousBooksVisit).ToLocalTime().ToString("g").
+        This value is stored in your browser session.
+    </div>
+}
 <div class="row mb-3">
     <div class="col-lg-7">
         <label for="bookSearch" class="form-label fw-semibold">Search by title, author, or subject</label>
